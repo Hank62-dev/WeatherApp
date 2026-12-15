@@ -32,6 +32,7 @@ export interface DaySummary {
 
 export interface Forecast extends Coordinates {
   timezone: string
+  utcOffsetSeconds: number
   current: Conditions
   hours: Conditions[]
   days: DaySummary[]

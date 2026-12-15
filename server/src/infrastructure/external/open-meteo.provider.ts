@@ -6,7 +6,9 @@ import { UpstreamUnavailableError } from '../../domain/errors/upstream-unavailab
 
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast'
 const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search'
-const TIMEOUT_MS = 8_000
+const TIMEOUT_MS = 5_000
+/** The service drops a connection now and then; one more try usually succeeds. */
+const ATTEMPTS = 2
 
 const CURRENT = ['temperature_2m', 'apparent_temperature', 'relative_humidity_2m', 'precipitation', 'weather_code', 'cloud_cover', 'pressure_msl', 'wind_speed_10m', 'wind_direction_10m', 'is_day']
 const HOURLY = [...CURRENT, 'precipitation_probability', 'visibility', 'uv_index']
@@ -15,7 +17,7 @@ const DAILY = ['weather_code', 'temperature_2m_max', 'temperature_2m_min', 'sunr
 const n = z.number()
 const maybe = z.number().nullable()
 const forecastSchema = z.object({
-  latitude: n, longitude: n, timezone: z.string(),
+  latitude: n, longitude: n, timezone: z.string(), utc_offset_seconds: n,
   current: z.object({
     time: z.string(), temperature_2m: n, apparent_temperature: n, relative_humidity_2m: n, precipitation: n,
     weather_code: n, cloud_cover: n, pressure_msl: n, wind_speed_10m: n, wind_direction_10m: n, is_day: n,
@@ -60,7 +62,7 @@ export class OpenMeteoProvider implements WeatherProvider {
     const thisHour = hours.find((hour) => hour.time.slice(0, 13) === c.time.slice(0, 13))
 
     return {
-      latitude: raw.latitude, longitude: raw.longitude, timezone: raw.timezone,
+      latitude: raw.latitude, longitude: raw.longitude, timezone: raw.timezone, utcOffsetSeconds: raw.utc_offset_seconds,
       current: {
         time: c.time, temperature: c.temperature_2m, feelsLike: c.apparent_temperature, humidity: c.relative_humidity_2m,
         precipitation: c.precipitation, weatherCode: c.weather_code, cloudCover: c.cloud_cover, pressure: c.pressure_msl,
@@ -84,12 +86,16 @@ export class OpenMeteoProvider implements WeatherProvider {
   }
 
   private async get<T>(url: string, schema: z.ZodType<T>, params: Record<string, string>): Promise<T> {
-    try {
-      const response = await this.fetcher(`${url}?${new URLSearchParams(params)}`, { signal: AbortSignal.timeout(TIMEOUT_MS) })
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      return schema.parse(await response.json())
-    } catch (cause) {
-      throw new UpstreamUnavailableError('Open-Meteo', { cause })
+    let cause: unknown
+    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+      try {
+        const response = await this.fetcher(`${url}?${new URLSearchParams(params)}`, { signal: AbortSignal.timeout(TIMEOUT_MS) })
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        return schema.parse(await response.json())
+      } catch (error) {
+        cause = error
+      }
     }
+    throw new UpstreamUnavailableError('Open-Meteo', { cause })
   }
 }
