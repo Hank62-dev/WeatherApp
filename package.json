@@ -1,0 +1,16 @@
+{
+  "name": "weather-app",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.22.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter ./client --filter ./server --parallel dev",
+    "build": "pnpm --filter ./client --filter ./server build",
+    "lint": "pnpm --filter ./client --filter ./server lint",
+    "typecheck": "pnpm --filter ./client --filter ./server typecheck",
+    "test": "pnpm --filter ./client --filter ./server test"
+  }
+}

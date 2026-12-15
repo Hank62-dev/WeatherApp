@@ -1,1 +1,9 @@
+node_modules/
+dist/
+coverage/
 .env
+.env.*
+!.env.example
+*.tsbuildinfo
+desktop.ini
+.vercel/

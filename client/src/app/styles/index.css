@@ -1,0 +1,73 @@
+@import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque/wdth.css";
+
+:root {
+  color-scheme: dark;
+  --ink: #07131f;
+  --hill: #0d2233;
+  --mist: #dfeaf3;
+  --sun: #ffcf5a;
+  --rain: #86c8ff;
+
+  --radius: 0.75rem;
+  --background: var(--ink);
+  --foreground: #f6fafd;
+  --popover: var(--hill);
+  --popover-foreground: var(--foreground);
+  --primary: var(--sun);
+  --primary-foreground: var(--ink);
+  --secondary: #17324a;
+  --secondary-foreground: var(--foreground);
+  --muted: #17324a;
+  --muted-foreground: #b4c8d8;
+  --accent: #1c3d59;
+  --accent-foreground: var(--foreground);
+  --destructive: #ff9a8a;
+  --border: #ffffff24;
+  --input: #ffffff3d;
+  --ring: var(--sun);
+}
+
+@theme inline {
+  --font-sans: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ink: var(--ink);
+  --color-sun: var(--sun);
+  --color-rain: var(--rain);
+  --color-mist: var(--mist);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/60; }
+  body {
+    @apply min-h-dvh font-sans text-foreground antialiased;
+    /* Shown until WebGL is ready, and kept when it is unavailable. */
+    background: linear-gradient(#173f6b, #3d719d 48%, var(--hill) 62%, var(--ink));
+  }
+  button:not(:disabled), [role="option"] { cursor: pointer; }
+}
+
+@utility temperature {
+  font-stretch: 75%;
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
