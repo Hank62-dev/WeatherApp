@@ -7,15 +7,17 @@ import { MemoryCache } from './infrastructure/cache/memory-cache.js'
 import type { Env } from './infrastructure/config/env.js'
 import { MemorySearchHistoryRepository } from './infrastructure/database/memory-search-history.repository.js'
 import { MongoSearchHistoryRepository } from './infrastructure/database/mongo-search-history.repository.js'
+import { FallbackPlaceFinder } from './infrastructure/external/fallback.place-finder.js'
 import { OpenMeteoProvider } from './infrastructure/external/open-meteo.provider.js'
+import { PhotonPlaceFinder } from './infrastructure/external/photon.place-finder.js'
 
 export async function createContainer(env: Pick<Env, 'MONGODB_URI'>) {
   const cache = new MemoryCache()
-  const weather = new OpenMeteoProvider()
+  const openMeteo = new OpenMeteoProvider()
   const { repository, close } = await connectHistory(env.MONGODB_URI)
   return {
-    getForecast: new GetForecast(weather, cache),
-    searchPlaces: new SearchPlaces(weather, cache),
+    getForecast: new GetForecast(openMeteo, cache),
+    searchPlaces: new SearchPlaces(new FallbackPlaceFinder(openMeteo, new PhotonPlaceFinder()), cache),
     history: new SearchHistory(repository),
     close,
   }

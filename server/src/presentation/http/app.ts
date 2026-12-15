@@ -11,11 +11,13 @@ import { weatherRoutes, type WeatherRoutesDeps } from './routes/weather.routes.j
 export interface AppOptions extends WeatherRoutesDeps, HistoryRoutesDeps {
   origins: string[]
   cookieSecret: string
+  /** Set when a proxy we control sits in front, so rate limits apply to the real visitor. */
+  trustProxy?: boolean
   logger: NonNullable<FastifyServerOptions['logger']>
 }
 
-export async function buildApp({ origins, cookieSecret, logger, ...deps }: AppOptions) {
-  const app = Fastify({ logger }).withTypeProvider<ZodTypeProvider>()
+export async function buildApp({ origins, cookieSecret, logger, trustProxy = false, ...deps }: AppOptions) {
+  const app = Fastify({ logger, trustProxy }).withTypeProvider<ZodTypeProvider>()
   app.setValidatorCompiler(validatorCompiler)
   app.setSerializerCompiler(serializerCompiler)
   registerProblemDetails(app)

@@ -1,14 +1,12 @@
 import { z } from 'zod'
+import type { PlaceFinder } from '../../application/ports/place-finder.js'
 import type { WeatherProvider } from '../../application/ports/weather-provider.js'
 import type { Conditions, Forecast } from '../../domain/entities/forecast.js'
 import type { Coordinates, Place } from '../../domain/entities/place.js'
-import { UpstreamUnavailableError } from '../../domain/errors/upstream-unavailable.error.js'
+import { fetchJson } from './fetch-json.js'
 
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast'
 const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search'
-const TIMEOUT_MS = 5_000
-/** The service drops a connection now and then; one more try usually succeeds. */
-const ATTEMPTS = 2
 
 const CURRENT = ['temperature_2m', 'apparent_temperature', 'relative_humidity_2m', 'precipitation', 'weather_code', 'cloud_cover', 'pressure_msl', 'wind_speed_10m', 'wind_direction_10m', 'is_day']
 const HOURLY = [...CURRENT, 'precipitation_probability', 'visibility', 'uv_index']
@@ -40,15 +38,15 @@ const placesSchema = z.object({
   })).default([]),
 })
 
-export class OpenMeteoProvider implements WeatherProvider {
+export class OpenMeteoProvider implements WeatherProvider, PlaceFinder {
   constructor(private readonly fetcher: typeof fetch = fetch) {}
 
   async forecast({ latitude, longitude }: Coordinates): Promise<Forecast> {
-    const raw = await this.get(FORECAST_URL, forecastSchema, {
+    const raw = await fetchJson(`${FORECAST_URL}?${new URLSearchParams({
       latitude: String(latitude), longitude: String(longitude), timezone: 'auto',
       past_days: '1', forecast_days: '7',
       current: CURRENT.join(), hourly: HOURLY.join(), daily: DAILY.join(),
-    })
+    })}`, forecastSchema, { service: 'Open-Meteo', attempts: 2, timeoutMs: 6_000, fetcher: this.fetcher })
     const { hourly: h, daily: d, current: c } = raw
 
     const hours = h.time.map((time, i): Conditions => ({
@@ -79,23 +77,12 @@ export class OpenMeteoProvider implements WeatherProvider {
   }
 
   async searchPlaces(name: string): Promise<Place[]> {
-    const { results } = await this.get(GEOCODING_URL, placesSchema, { name, count: '8', language: 'vi' })
+    const { results } = await fetchJson(`${GEOCODING_URL}?${new URLSearchParams({ name, count: '8', language: 'vi' })}`, placesSchema, {
+      // Kept short: this host drops out for minutes at a time, and there is a backup.
+      service: 'Open-Meteo', attempts: 1, timeoutMs: 2_500, fetcher: this.fetcher,
+    })
     return results.map((r) => ({
       id: r.id, name: r.name, latitude: r.latitude, longitude: r.longitude, region: r.admin1 ?? null, country: r.country ?? null,
     }))
-  }
-
-  private async get<T>(url: string, schema: z.ZodType<T>, params: Record<string, string>): Promise<T> {
-    let cause: unknown
-    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-      try {
-        const response = await this.fetcher(`${url}?${new URLSearchParams(params)}`, { signal: AbortSignal.timeout(TIMEOUT_MS) })
-        if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        return schema.parse(await response.json())
-      } catch (error) {
-        cause = error
-      }
-    }
-    throw new UpstreamUnavailableError('Open-Meteo', { cause })
   }
 }
